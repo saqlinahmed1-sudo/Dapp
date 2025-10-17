@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WalletConnect V1 Manual URI (Legacy)</title>
+    <!-- Load Tailwind CSS for simple styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'wc-blue': '#31a690', /* V1 Green/Blue theme */
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f7f9fc; }
+        .btn-connect {
+            transition: all 0.2s;
+            background-color: #31a690;
+        }
+        .btn-connect:hover {
+            background-color: #2a8b79;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-8">
+
+<header class="bg-wc-blue text-white shadow-xl rounded-xl p-6 mb-8 max-w-lg mx-auto">
+    <h1 class="text-3xl font-extrabold flex items-center">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-8 h-8 mr-3 text-white">
+            <path d="M11.75 3.004a.75.75 0 0 1 .75 0 8.25 8.25 0 0 0 8.25 8.25.75.75 0 0 1 0 1.5 8.25 8.25 0 0 0-8.25 8.25.75.75 0 0 1-1.5 0 8.25 8.25 0 0 0-8.25-8.25.75.75 0 0 1 0-1.5 8.25 8.25 0 0 0 8.25-8.25Z" />
+            <path d="M12 18.75a6.75 6.75 0 0 0 6.75-6.75.75.75 0 0 1 1.5 0 8.25 8.25 0 0 1-8.25 8.25.75.75 0 0 1 0-1.5Z" />
+            <path d="M12 4.5a.75.75 0 0 1 .75.75c0 1.137-.268 2.24-.75 3.255a.75.75 0 0 1-1.393-.574c.382-.821.57-1.7.57-2.681.001-.41-.339-.75-.75-.75a.75.75 0 0 1 .75-.75Z" />
+            <path d="M12 11.25a.75.75 0 0 1 .75.75c0 1.137-.268 2.24-.75 3.255a.75.75 0 0 1-1.393-.574c.382-.821.57-1.7.57-2.681-.001-.41-.339-.75-.75-.75a.75.75 0 0 1 .75-.75Z" />
+        </svg>
+        WalletConnect V1 - Manual Access
+    </h1>
+    <p class="text-indigo-200 mt-1 font-semibold">
+        Using stable V1 protocol to ensure the connection URI is generated.
+    </p>
+</header>
+
+<div class="max-w-lg mx-auto">
+    <!-- Status Card -->
+    <div id="status-card" class="bg-white border-l-4 border-red-500 rounded-lg p-6 mb-8 shadow-lg transition-all duration-300">
+        <h2 class="text-xl font-bold text-gray-800 flex items-center mb-4">
+            <div id="status-indicator" class="w-3 h-3 rounded-full bg-red-500 mr-3 animate-pulse"></div>
+            Status: <span id="status-text" class="ml-2 text-red-600">Disconnected</span>
+        </h2>
+        
+        <div id="connection-details" class="space-y-3 text-gray-700 mb-6">
+            <p><strong>Account:</strong> <code class="bg-gray-100 px-2 py-1 rounded text-sm break-all" id="user-address">N/A</code></p>
+        </div>
+        
+        <!-- Connection Button -->
+        <button onclick="connectWallet()" class="btn-connect w-full text-white font-bold py-3 px-4 rounded-lg shadow-xl transition duration-200" id="connect-button">
+            Generate Connection URI
+        </button>
+    </div>
+
+    <!-- URI Container (Hidden until URI is generated) -->
+    <div id="uri-modal" class="hidden bg-white p-6 rounded-xl shadow-lg border-t-4 border-wc-blue">
+        <h3 class="text-xl font-bold text-gray-800 mb-4 text-center">Connection URI Generated</h3>
+        <p class="text-sm text-gray-600 mb-4">
+            **1. Copy the full text below.**<br>
+            **2. Open your mobile wallet** (MetaMask/Trust/etc.) and find the **WalletConnect** section.<br>
+            **3. Paste the text** into the manual input box to connect.
+        </p>
+        <textarea id="uri-textarea" readonly class="w-full h-32 p-3 text-sm font-mono bg-gray-100 border border-gray-300 rounded-lg break-all" placeholder="WalletConnect URI will appear here..."></textarea>
+        
+        <button onclick="copyURI()" class="w-full mt-4 bg-green-500 hover:bg-green-600 text-white font-bold py-2 px-4 rounded-lg transition duration-200">
+            Copy URI to Clipboard
+        </button>
+        <button onclick="closeURIModal()" class="w-full mt-2 bg-gray-500 hover:bg-gray-600 text-white font-bold py-2 px-4 rounded-lg transition duration-200">
+            Close
+        </button>
+    </div>
+    
+    <!-- Transaction Test Button (Only visible when connected) -->
+    <div id="test-transaction-card" class="hidden bg-white p-6 rounded-xl shadow-lg border-t-4 border-yellow-500 mt-6">
+        <h3 class="text-xl font-bold text-gray-800 mb-4">Test Manageable Access</h3>
+        <p class="text-sm text-gray-600 mb-4">
+            Clicking this button will send a gas-required transaction request to your connected wallet for approval.
+        </p>
+        <button onclick="testTransaction()" class="w-full bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-3 px-4 rounded-lg shadow-xl transition duration-200">
+            Request Test Transaction (0.0001 ETH)
+        </button>
+    </div>
+
+
+</div>
+
+<!-- ESSENTIAL V1 LIBRARY -->
+<script src="https://cdn.jsdelivr.net/npm/@walletconnect/browser@1.7.0/dist/umd/index.min.js"></script>
+<!-- Ethers library for transaction sending (V1 requires it be loaded globally) -->
+<script src="https://cdn.ethers.io/lib/ethers-5.2.umd.js"></script> 
+
+<script>
+    // ==============================================================================
+    // 1. CONFIGURATION
+    // ==============================================================================
+    // Note: V1 does not use a Project ID, but relies on the Bridge URL.
+    const BRIDGE_URL = "https://bridge.walletconnect.org"; 
+    const TEST_TX_ADDRESS = "0x89e2264663eE976E60759f270aF90C988358450c"; // A random address for testing
+
+    let connector = null; // WalletConnect V1 connector instance
+    let web3Provider = null; // Ethers Web3Provider wrapper
+
+    // UI Elements
+    const statusIndicator = document.getElementById('status-indicator');
+    const statusText = document.getElementById('status-text');
+    const userAddressElement = document.getElementById('user-address');
+    const statusCard = document.getElementById('status-card');
+    const connectButton = document.getElementById('connect-button');
+    const uriModal = document.getElementById('uri-modal');
+    const uriTextarea = document.getElementById('uri-textarea');
+    const testTransactionCard = document.getElementById('test-transaction-card');
+
+    // ==============================================================================
+    // 2. UTILITY & UI FUNCTIONS
+    // ==============================================================================
+
+    function showConsoleAlert(title, message) {
+        console.warn(`[DAPP ALERT] ${title}: ${message}`);
+    }
+
+    window.copyURI = () => {
+        try {
+            uriTextarea.select();
+            document.execCommand('copy'); 
+            showConsoleAlert("Copied!", "The URI has been copied to your clipboard.");
+            
+            const copyButton = document.querySelector('.bg-green-500');
+            const originalText = copyButton.textContent;
+            copyButton.textContent = 'Copied! ✅';
+            setTimeout(() => { copyButton.textContent = originalText; }, 1500);
+
+        } catch (err) {
+            showConsoleAlert("Error", "Failed to copy URI. Please select and copy the text manually.");
+        }
+    }
+
+    window.closeURIModal = () => {
+        uriModal.classList.add('hidden');
+    }
+
+    function updateUI(connected, address) {
+        if (connected) {
+            statusCard.classList.replace('border-red-500', 'border-green-500');
+            statusIndicator.classList.replace('bg-red-500', 'bg-green-500');
+            statusIndicator.classList.remove('animate-pulse');
+            statusText.textContent = 'Connected';
+            statusText.classList.replace('text-red-600', 'text-green-600');
+            // V1 returns array as string, showing only the first account
+            const displayAddress = Array.isArray(address) ? address[0] : address; 
+            userAddressElement.textContent = displayAddress ? displayAddress.substring(0, 8) + '...' + displayAddress.substring(38) : 'N/A';
+            connectButton.textContent = 'Disconnect Wallet';
+            connectButton.onclick = disconnectWallet;
+            testTransactionCard.classList.remove('hidden');
+        } else {
+            statusCard.classList.replace('border-green-500', 'border-red-500');
+            statusIndicator.classList.replace('bg-green-500', 'bg-red-500');
+            statusIndicator.classList.add('animate-pulse');
+            statusText.textContent = 'Disconnected';
+            statusText.classList.replace('text-green-600', 'text-red-600');
+            userAddressElement.textContent = 'N/A';
+            connectButton.textContent = 'Generate Connection URI';
+            connectButton.onclick = connectWallet;
+            testTransactionCard.classList.add('hidden');
+        }
+    }
+
+    // ==============================================================================
+    // 3. CONNECTION LOGIC (WalletConnect V1)
+    // ==============================================================================
+
+    async function connectWallet() {
+        if (connector && connector.connected) {
+             return; 
+        }
+
+        try {
+            // 1. Initialize V1 Connector
+            connector = new WalletConnect({
+                bridge: BRIDGE_URL,
+                clientMeta: {
+                    description: "WalletConnect V1 Test",
+                    url: window.location.href,
+                    icons: ["https://walletconnect.org/walletconnect-logo.png"],
+                    name: "Legacy WC Test"
+                }
+            });
+
+            // 2. Set up event listeners
+            connector.on("connect", (error, payload) => {
+                if (error) { throw error; }
+                handleConnect(payload.params[0].accounts);
+            });
+            connector.on("disconnect", (error, payload) => {
+                if (error) { throw error; }
+                handleDisconnect();
+            });
+            connector.on("session_update", (error, payload) => {
+                if (error) { throw error; }
+                handleConnect(payload.params[0].accounts);
+            });
+
+            // 3. Create new session if none exists
+            if (!connector.connected) {
+                await connector.createSession();
+                
+                // 4. Get the URI and display it
+                const uri = connector.uri;
+                if (uri) {
+                    uriTextarea.value = uri;
+                    uriModal.classList.remove('hidden');
+                } else {
+                    showConsoleAlert("Error", "V1 URI not generated. Check console for upstream errors.");
+                }
+            } else {
+                handleConnect(connector.accounts);
+            }
+
+            // 5. Create Ethers provider wrapper after session is established or connected
+            web3Provider = new ethers.providers.Web3Provider(connector);
+
+        } catch (error) {
+            console.error("V1 Connection initiation failed:", error);
+            showConsoleAlert("Error", "Could not initialize V1 WalletConnect. Please ensure the code is running from a hosted URL.");
+            updateUI(false, null);
+        }
+    }
+
+    function handleConnect(accounts) {
+        // accounts is an array of strings in V1
+        if (accounts && accounts.length > 0) {
+            updateUI(true, accounts[0]);
+            closeURIModal();
+            showConsoleAlert("Success", `V1 Wallet connected. Address: ${accounts[0].substring(0, 10)}...`);
+            web3Provider = new ethers.providers.Web3Provider(connector);
+        }
+    }
+
+    async function disconnectWallet() {
+        if (connector) {
+            try {
+                await connector.killSession();
+                handleDisconnect();
+            } catch (error) {
+                console.error("Disconnect error:", error);
+                handleDisconnect();
+            }
+        }
+    }
+
+    function handleDisconnect() {
+        connector = null;
+        web3Provider = null;
+        updateUI(false, null);
+        showConsoleAlert("Disconnected", "You have been disconnected from the wallet.");
+    }
+
+    // ==============================================================================
+    // 4. TEST TRANSACTION (Demonstrates Manageable Access)
+    // ==============================================================================
+
+    window.testTransaction = async () => {
+        if (!connector || !connector.connected || !web3Provider) {
+            showConsoleAlert("Error", "Wallet not fully connected or provider is missing.");
+            return;
+        }
+
+        try {
+            // Get the signer (the user's account)
+            const signer = web3Provider.getSigner();
+            const accounts = await web3Provider.listAccounts();
+            const senderAddress = accounts[0];
+            
+            // Define the transaction (0.0001 ETH to a test address)
+            const tx = {
+                from: senderAddress,
+                to: TEST_TX_ADDRESS,
+                value: ethers.utils.parseEther("0.0001"), // 0.0001 ETH
+                // gasLimit and gasPrice are often handled automatically by the wallet
+            };
+
+            showConsoleAlert("Request Sent", "Sending transaction request to your mobile wallet. Please check your phone!");
+            
+            // Send the transaction. This call pauses until the user approves or rejects it on their phone.
+            const txResponse = await signer.sendTransaction(tx);
+            
+            showConsoleAlert("Transaction Approved!", `TX Hash: ${txResponse.hash}. Check Etherscan!`);
+
+        } catch (error) {
+            console.error("Transaction failed:", error);
+            showConsoleAlert("Transaction Rejected/Failed", `Error: ${error.message || 'Check console for details.'}`);
+        }
+    }
+
+
+    // ==============================================================================
+    // 5. INITIALIZATION
+    // ==============================================================================
+
+    document.addEventListener('DOMContentLoaded', () => {
+        updateUI(false, null);
+        
+        // V1 persistence check
+        if (typeof WalletConnect !== 'undefined') {
+             try {
+                // If a session already exists, re-initialize the connector
+                const session = localStorage.getItem('walletconnect');
+                if (session) {
+                    connector = new WalletConnect({ bridge: BRIDGE_URL });
+                    if (connector.connected && connector.accounts.length > 0) {
+                        handleConnect(connector.accounts);
+                    }
+                }
+            } catch (e) {
+                localStorage.removeItem('walletconnect'); 
+            }
+        }
+    });
+</script>
+</body>
+</html>
+
